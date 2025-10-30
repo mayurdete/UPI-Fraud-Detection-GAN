@@ -1,0 +1,41 @@
+/// Firestore Security Rules
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Users: each user can read/write only their own document
+    match /users/{userId} {
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow update, delete: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Transactions: user can create/read only transactions where senderUPI matches their own upiId
+    match /transactions/{txnId} {
+      // Helper to fetch the caller's upiId from their user doc
+      function callerUpi() {
+        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.upiId;
+      }
+
+      allow create: if request.auth != null
+                    && request.resource.data.senderUPI == callerUpi();
+
+      allow read: if request.auth != null
+                  && resource.data.senderUPI == callerUpi();
+
+      // Optional: allow updating only if senderUPI remains the same and matches caller
+      allow update: if request.auth != null
+                    && resource.data.senderUPI == callerUpi()
+                    && request.resource.data.senderUPI == resource.data.senderUPI;
+
+      // Usually disallow deletes in fintech-like history; enable if needed
+      allow delete: if false;
+    }
+
+    // Deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
