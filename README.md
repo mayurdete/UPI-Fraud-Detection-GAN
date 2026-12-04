@@ -1,4 +1,3 @@
-﻿# UPI-Fraud-Detection-AI
 # UPI Fraud Detection Using GAN
 
 ## Project Overview
